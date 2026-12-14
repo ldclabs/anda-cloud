@@ -1,4 +1,5 @@
 use anda_cloud_cdk::{
+    SignedEnvelope,
     agent::{Agent, AgentInfo, AgentProtocol, ChallengeEnvelope, ChallengeRequest},
     registry::{RegistryError, RegistryState},
 };
@@ -6,18 +7,59 @@ use candid::{
     CandidType, Principal, decode_one, encode_one,
     utils::{ArgumentEncoder, encode_args_ref},
 };
-use ic_agent::Identity;
-use ic_auth_verifier::{SignedEnvelope, new_basic_identity, unix_timestamp};
+use ed25519_dalek::{Signer, SigningKey};
 use ic_http_certification::{HeaderField, HttpRequest, Method};
 use ic_stable_structures::Storable;
 use pocket_ic::{PocketIc, PocketIcBuilder};
+use rand::RngExt;
 use serde::{Deserialize, Serialize};
 use serde_bytes::ByteBuf;
 use std::{
     ops::Add,
     path::Path,
-    time::{Duration, SystemTime},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
+
+struct TestIdentity {
+    signing_key: SigningKey,
+    pubkey_der: Vec<u8>,
+}
+
+impl TestIdentity {
+    fn new() -> Self {
+        let mut secret = [0u8; 32];
+        rand::rng().fill(&mut secret);
+        let signing_key = SigningKey::from_bytes(&secret);
+        let mut pubkey_der = vec![
+            0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00,
+        ];
+        pubkey_der.extend_from_slice(signing_key.verifying_key().as_bytes());
+        Self {
+            signing_key,
+            pubkey_der,
+        }
+    }
+
+    fn sender(&self) -> Principal {
+        Principal::self_authenticating(&self.pubkey_der)
+    }
+
+    fn sign_digest(&self, digest: Vec<u8>) -> SignedEnvelope {
+        let signature = self.signing_key.sign(&digest).to_bytes().to_vec();
+        SignedEnvelope {
+            pubkey: self.pubkey_der.clone().into(),
+            signature: signature.into(),
+            digest: Some(digest.into()),
+            delegation: None,
+        }
+    }
+}
+
+fn unix_timestamp() -> Duration {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("system time before Unix epoch")
+}
 
 #[derive(CandidType, Deserialize, Serialize, Clone, Default)]
 pub struct HttpResponse {
@@ -27,13 +69,13 @@ pub struct HttpResponse {
     pub upgrade: Option<bool>,
 }
 
-// run `make build-wasm` to build the wasm
+// run `make build-wasm` to build the wasm, then `POCKET_IC_BIN=/path/to/pocket-ic-16 make test-runtime`
 #[test]
 #[ignore]
 fn anda_registry_canister_should_work() {
-    let challenger_id = new_basic_identity();
-    let agent_id = new_basic_identity();
-    let caller = challenger_id.sender().unwrap();
+    let challenger_id = TestIdentity::new();
+    let agent_id = TestIdentity::new();
+    let caller = challenger_id.sender();
     let can = TestCanister::new::<()>("anda_registry_canister", None, Some(caller));
     can.pic.set_time(SystemTime::now().into());
 
@@ -54,7 +96,7 @@ fn anda_registry_canister_should_work() {
                 name: "ANDA".to_string(),
                 endpoint: format!(
                     "https://test.agent/.well-known/agents/{}",
-                    agent_id.sender().unwrap()
+                    agent_id.sender()
                 ),
                 version: Some("v1".to_string()),
             }],
@@ -64,12 +106,11 @@ fn anda_registry_canister_should_work() {
         authentication: None,
     };
     let digest = request.core_digest();
-    request.authentication =
-        Some(SignedEnvelope::sign_digest(&challenger_id, digest.into()).unwrap());
+    request.authentication = Some(challenger_id.sign_digest(digest.into()));
     let digest = request.digest();
     let envelope = ChallengeEnvelope {
         request,
-        authentication: SignedEnvelope::sign_digest(&agent_id, digest.into()).unwrap(),
+        authentication: agent_id.sign_digest(digest.into()),
         tee: None,
     };
 
@@ -90,11 +131,10 @@ fn anda_registry_canister_should_work() {
     println!("Register result: {:?}", rt);
     assert!(rt.is_ok());
 
-    let rt: Result<Agent, RegistryError> =
-        can.query(caller, "get_agent", &(agent_id.sender().unwrap(),));
+    let rt: Result<Agent, RegistryError> = can.query(caller, "get_agent", &(agent_id.sender(),));
     let agent = rt.unwrap();
     println!("Agent: {:?}", agent);
-    assert_eq!(agent.id, agent_id.sender().unwrap());
+    assert_eq!(agent.id, agent_id.sender());
     assert_eq!(agent.info.handle, "test_agent");
     assert_eq!(agent.info.name, "Test Agent");
     assert!(agent.health_power == 0);
@@ -118,7 +158,7 @@ fn anda_registry_canister_should_work() {
                     name: "ANDA".to_string(),
                     endpoint: format!(
                         "https://test.agent/.well-known/agents/{}",
-                        agent_id.sender().unwrap()
+                        agent_id.sender()
                     ),
                     version: Some("v1".to_string()),
                 }],
@@ -128,12 +168,11 @@ fn anda_registry_canister_should_work() {
             authentication: None,
         };
         let digest = request.core_digest();
-        request.authentication =
-            Some(SignedEnvelope::sign_digest(&challenger_id, digest.into()).unwrap());
+        request.authentication = Some(challenger_id.sign_digest(digest.into()));
         let digest = request.digest();
         let envelope = ChallengeEnvelope {
             request,
-            authentication: SignedEnvelope::sign_digest(&agent_id, digest.into()).unwrap(),
+            authentication: agent_id.sign_digest(digest.into()),
             tee: None,
         };
 
@@ -157,7 +196,7 @@ fn anda_registry_canister_should_work() {
                     name: "ANDA".to_string(),
                     endpoint: format!(
                         "https://test.agent/.well-known/agents/{}",
-                        agent_id.sender().unwrap()
+                        agent_id.sender()
                     ),
                     version: Some("v1".to_string()),
                 }],
@@ -167,12 +206,11 @@ fn anda_registry_canister_should_work() {
             authentication: None,
         };
         let digest = request.core_digest();
-        request.authentication =
-            Some(SignedEnvelope::sign_digest(&challenger_id, digest.into()).unwrap());
+        request.authentication = Some(challenger_id.sign_digest(digest.into()));
         let digest = request.digest();
         let envelope = ChallengeEnvelope {
             request,
-            authentication: SignedEnvelope::sign_digest(&agent_id, digest.into()).unwrap(),
+            authentication: agent_id.sign_digest(digest.into()),
             tee: None,
         };
 
@@ -180,7 +218,7 @@ fn anda_registry_canister_should_work() {
         assert!(rt.is_ok());
 
         let rt: Result<Agent, RegistryError> =
-            can.query(caller, "get_agent", &(agent_id.sender().unwrap(),));
+            can.query(caller, "get_agent", &(agent_id.sender(),));
         let agent = rt.unwrap();
         assert_eq!(agent.info.handle, "anda");
         assert_eq!(agent.info.name, "Anda");
@@ -192,7 +230,7 @@ fn anda_registry_canister_should_work() {
         // in JSON format
         let req = HttpRequest::builder()
             .with_method(Method::GET)
-            .with_url(format!("/lookup?id={}", agent_id.sender().unwrap()))
+            .with_url(format!("/lookup?id={}", agent_id.sender()))
             .with_headers(vec![("accept".into(), "application/json".into())])
             .build();
         let rt: HttpResponse = can.query(caller, "http_request", &(req, true));
@@ -226,7 +264,7 @@ fn anda_registry_canister_should_work() {
                         name: "ANDA".to_string(),
                         endpoint: format!(
                             "https://test.agent/.well-known/agents/{}",
-                            agent_id.sender().unwrap()
+                            agent_id.sender()
                         ),
                         version: Some("v1".to_string()),
                     }],
@@ -236,12 +274,11 @@ fn anda_registry_canister_should_work() {
                 authentication: None,
             };
             let digest = request.core_digest();
-            request.authentication =
-                Some(SignedEnvelope::sign_digest(&challenger_id, digest.into()).unwrap());
+            request.authentication = Some(challenger_id.sign_digest(digest.into()));
             let digest = request.digest();
             let envelope = ChallengeEnvelope {
                 request,
-                authentication: SignedEnvelope::sign_digest(&agent_id, digest.into()).unwrap(),
+                authentication: agent_id.sign_digest(digest.into()),
                 tee: None,
             };
 
@@ -261,7 +298,7 @@ fn anda_registry_canister_should_work() {
         // in CBOR format
         let req = HttpRequest::builder()
             .with_method(Method::GET)
-            .with_url(format!("/lookup?id={}", agent_id.sender().unwrap()))
+            .with_url(format!("/lookup?id={}", agent_id.sender()))
             .with_headers(vec![("accept".into(), "application/cbor".into())])
             .build();
         let rt: HttpResponse = can.query(caller, "http_request", &(req, true));

@@ -34,6 +34,3 @@ ic-dummy-getrandom-for-wasm = "0.1"
 
 [dev-dependencies]
 rand = { workspace = true }
-pocket-ic = { workspace = true }
-ic-agent = { workspace = true }
-ic_auth_verifier = { workspace = true, features = ["full"] }

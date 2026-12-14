@@ -1,0 +1,32 @@
+# Isolated from the root workspace so `pocket-ic`'s exact-pinned dependencies
+# (such as `thiserror = "=2.0.18"`) do not block upgrading workspace crates.
+[workspace]
+resolver = "2"
+
+[package]
+name = "canister_runtime_tests"
+version = "0.0.0"
+edition = "2024"
+publish = false
+autolib = false
+autobins = false
+autoexamples = false
+autobenches = false
+autotests = false
+
+[[test]]
+name = "anda_registry_canister_test"
+path = "anda_registry_canister_test.rs"
+
+[dev-dependencies]
+anda_cloud_cdk = { path = "../../rs/anda_cloud_cdk" }
+candid = "0.10"
+cbor2 = "1"
+ed25519-dalek = "3"
+ic-http-certification = "3"
+ic-stable-structures = "0.7"
+pocket-ic = "16"
+rand = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_bytes = "0.11"
+serde_json = "1.0"

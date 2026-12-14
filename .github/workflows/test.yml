@@ -14,3 +14,4 @@ jobs:
         run: |
           cargo clippy --verbose --all-targets --all-features
           cargo test --verbose --workspace --all-features -- --nocapture
+          cargo clippy --locked --manifest-path tests/canister_runtime/Cargo.toml --all-targets

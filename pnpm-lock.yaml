@@ -132,13 +132,13 @@ importers:
   ts/anda_x402:
     dependencies:
       '@icp-sdk/auth':
-        specifier: '>=8.0.0'
+        specifier: ^8.0.0
         version: 8.0.3(@icp-sdk/core@6.1.0)
       '@ldclabs/ic-auth':
-        specifier: '>=0.5.0'
-        version: 0.5.0(@icp-sdk/core@6.1.0)(@noble/hashes@1.8.0)(cborg@6.1.1)
+        specifier: ^0.5.2
+        version: 0.5.2(@icp-sdk/core@6.1.0)(@noble/hashes@1.8.0)(cborg@6.1.1)
       cborg:
-        specifier: '>=6.0.0'
+        specifier: ^6.0.0
         version: 6.1.1
     devDependencies:
       '@icp-sdk/core':
@@ -570,6 +570,14 @@ packages:
 
   '@ldclabs/ic-auth@0.5.0':
     resolution: {integrity: sha512-HueTuYEyWM3eMz25Ln4CcidyoJF+/+FK2brCmEY/jsVH/yceZGMWmd4lCVHJzg2HfTh6PROxAX+ADVmV86zEhg==}
+    engines: {node: '>=20.0.0'}
+    peerDependencies:
+      '@icp-sdk/core': '>=5.0.0'
+      '@noble/hashes': '>=1.8.0'
+      cborg: '>=4.5.0'
+
+  '@ldclabs/ic-auth@0.5.2':
+    resolution: {integrity: sha512-srGwqvCVZP5Hb4lJsPqlOFisM45DY0W0U+0fNPzZlI8US682WymDE8CoxYJ3Ro8/t7rZW+Vi2qXrK5j0J9Fdpg==}
     engines: {node: '>=20.0.0'}
     peerDependencies:
       '@icp-sdk/core': '>=5.0.0'
@@ -2763,7 +2771,7 @@ snapshots:
       '@noble/hashes': 1.8.0
       cborg: 4.5.8
 
-  '@ldclabs/ic-auth@0.5.0(@icp-sdk/core@6.1.0)(@noble/hashes@1.8.0)(cborg@6.1.1)':
+  '@ldclabs/ic-auth@0.5.2(@icp-sdk/core@6.1.0)(@noble/hashes@1.8.0)(cborg@6.1.1)':
     dependencies:
       '@icp-sdk/core': 6.1.0
       '@noble/hashes': 1.8.0

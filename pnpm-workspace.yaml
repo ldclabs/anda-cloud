@@ -5,3 +5,5 @@ packages:
 allowBuilds:
   esbuild: true
   sharp: false
+minimumReleaseAgeExclude:
+  - '@ldclabs/ic-auth@0.5.2'

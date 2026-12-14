@@ -798,11 +798,11 @@ mod tests {
         let now_ms = 1000;
 
         // 测试注册
-        let result = agent::register(id, challenger, info.clone(), None, code.clone(), now_ms);
+        let result = agent::register(id, challenger, info.clone(), None, code, now_ms);
         assert!(result.is_ok());
 
         // 测试重复注册
-        let result = agent::register(id, challenger, info.clone(), None, code.clone(), now_ms);
+        let result = agent::register(id, challenger, info.clone(), None, code, now_ms);
         assert!(matches!(result, Err(RegistryError::AlreadyExists { .. })));
 
         // 测试获取已注册的代理
@@ -834,7 +834,7 @@ mod tests {
         let now_ms = 1000;
 
         // 先注册代理
-        let result = agent::register(id, challenger, info.clone(), None, code.clone(), now_ms);
+        let result = agent::register(id, challenger, info.clone(), None, code, now_ms);
         assert!(result.is_ok());
 
         // 测试挑战
@@ -853,7 +853,7 @@ mod tests {
             new_info.clone(),
             None,
             wrong_code,
-            new_code.clone(),
+            new_code,
             new_now_ms,
         );
         assert!(matches!(result, Err(RegistryError::BadRequest { .. })));
@@ -865,7 +865,7 @@ mod tests {
             new_info.clone(),
             None,
             code,
-            new_code.clone(),
+            new_code,
             new_now_ms,
         );
         assert!(result.is_ok());
@@ -901,7 +901,7 @@ mod tests {
         });
 
         // 先注册代理
-        let result = agent::register(id, challenger, info.clone(), None, code.clone(), now_ms);
+        let result = agent::register(id, challenger, info.clone(), None, code, now_ms);
         assert!(result.is_ok());
 
         // 测试过期挑战（2小时后）
@@ -916,7 +916,7 @@ mod tests {
             new_info.clone(),
             None,
             code,
-            new_code.clone(),
+            new_code,
             new_now_ms,
         );
         assert!(result.is_ok());
@@ -1007,7 +1007,7 @@ mod tests {
             challenger,
             info.clone(),
             None,
-            before.challenge_code.clone(),
+            before.challenge_code,
             random_code(),
             t, // not advanced
         );
